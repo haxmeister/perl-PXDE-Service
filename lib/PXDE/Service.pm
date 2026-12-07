@@ -13,7 +13,7 @@ PXDE::Service - Shared desktop services for PXDE
 PXDE::Service is a local service for the PXDE desktop. It lets desktop
 programs share work instead of doing the same work every time they start.
 
-This first version is a development checkpoint. It provides a secure
+This first version provides a private
 local socket, an asynchronous client and event subscriptions. It also keeps a shared application catalog and watches desktop files.
 It also keeps a shared icon path cache. It can launch applications and track direct child exits. An optional isolated X11 worker provides shared desktop state and control.
 

@@ -15,11 +15,12 @@ jobs:
         with:
           perl-version: ${{ matrix.perl }}
       - run: sudo apt-get update && sudo apt-get install -y libssl-dev libxcb1 xvfb xauth
-      - name: Install Linux::Event 0.120
+      - name: Install Linux::Event 0.121
         run: |
-          git clone https://github.com/haxmeister/perl-linux-event.git /tmp/linux-event
-          git -C /tmp/linux-event checkout 2d729e0e1032c2267a2a55ed15a1a71d3e5a8dd8
-          (cd /tmp/linux-event && perl Makefile.PL && make && make install)
+          cpanm --notest 'Linux::Event@0.121' || {
+            git clone --branch v.121 --depth 1 https://github.com/haxmeister/perl-linux-event.git /tmp/linux-event
+            (cd /tmp/linux-event && perl Makefile.PL && make && make install)
+          }
       - name: Install PXDE::DesktopEntry
         run: |
           git clone https://github.com/haxmeister/perl-PXDE-DesktopEntry.git /tmp/pxde-desktop-entry
@@ -28,12 +29,12 @@ jobs:
       - name: Install PXDE::IconTheme batch lookup
         run: |
           git clone https://github.com/haxmeister/perl-PXDE-IconTheme.git /tmp/pxde-icon-theme
-          git -C /tmp/pxde-icon-theme checkout 924eca0186997cce4e62894009b74b1e41fa2031
+          git -C /tmp/pxde-icon-theme checkout 81aab2464f0e26889eb85c82269e348cd3afa5bd
           (cd /tmp/pxde-icon-theme && perl Makefile.PL && make && make install)
       - name: Install PXDE::XCB and PXDE::X11
         run: |
           git clone https://github.com/haxmeister/perl-PXDE-XCB.git /tmp/pxde-xcb
-          git -C /tmp/pxde-xcb checkout 90ebd254e19a19483e8a9113e71ff23b23b8740b
+          git -C /tmp/pxde-xcb checkout 1463e0745d4c19d6f5d1d45a58def3beeb303ba0
           (cd /tmp/pxde-xcb && perl Makefile.PL && make && make install)
           git clone https://github.com/haxmeister/perl-PXDE-X11.git /tmp/pxde-x11
           git -C /tmp/pxde-x11 checkout 6a5f53efcfb7ff8fadc3abec10e51700db9667ac
@@ -45,4 +46,6 @@ jobs:
           perl Makefile.PL
           make
           env -u DISPLAY make test
+          make distcheck
           make disttest
+          make dist

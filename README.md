@@ -2,12 +2,12 @@
 
 PXDE::Service is a shared desktop service for PXDE. It runs as the desktop user
 and helps desktop programs share work. It uses Linux::Event and a local Unix
-socket. No X11 server or graphical library is needed for this checkpoint.
+socket. No X11 server or graphical library is needed for headless use.
 
 ## Build and test
 
 You need Linux, Perl 5.36 or newer, Linux::Event 0.120 or newer, PXDE::DesktopEntry 0.001 or newer, and PXDE::IconTheme 0.002 or newer.
-Until 0.002 is released, install it from the feature/batch-icon-lookup branch of PXDE::IconTheme.
+If the PXDE dependencies are not yet on CPAN, install their required versions from GitHub first.
 
 ```sh
 perl Makefile.PL
@@ -154,7 +154,7 @@ it is cleared to keep memory use bounded.
 
 After an icons.changed event, clients should request paths again.
 If live is false, monitoring stopped and requests use fresh lookups.
-Warming and invalidation run in the service loop in this checkpoint;
+Warming and invalidation run in the service loop;
 large themes may briefly delay requests.
 
 ## Launch applications
@@ -235,8 +235,8 @@ It now also maintains a shared icon cache. It can now launch applications and tr
 one per panel or launcher. That client will still run its X11 worker in a
 separate process, so a blocked X11 request cannot stop the main service loop.
 
-The launcher and panel both have optional service-backed modes on their
-feature/service-integration branches. This is not yet a desktop session manager.
+The launcher and panel both have optional service-backed modes. PXDE::Session
+can start and supervise the service as part of a desktop session.
 
 ## Measure service overhead
 
