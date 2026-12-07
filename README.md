@@ -6,7 +6,8 @@ socket. No X11 server or graphical library is needed for this checkpoint.
 
 ## Build and test
 
-You need Linux, Perl 5.36 or newer, Linux::Event 0.120 or newer, and PXDE::DesktopEntry 0.001 or newer.
+You need Linux, Perl 5.36 or newer, Linux::Event 0.120 or newer, PXDE::DesktopEntry 0.001 or newer, and PXDE::IconTheme 0.001 or newer.
+For faster cold icon lookup, use the batch lookup development branch of PXDE::IconTheme.
 
 ```sh
 perl Makefile.PL
@@ -119,10 +120,47 @@ include added, removed and updated IDs and a new revision. A reset
 event means reload the list. If live is false, the catalog is no longer
 being watched; its last known list may be stale.
 
+## Shared icons
+
+The service warms its icon path cache with application icons before it
+starts listening. It watches icon theme directories and clears the cache
+when icons change. Only filenames are shared; each application still
+renders its own images.
+
+Set the theme and icon size when starting the service:
+
+```sh
+perl -Mblib bin/pxde-service --icon-theme Tango --icon-size 32
+```
+
+The defaults are hicolor and 32 pixels. The service supports PNG and SVG.
+It does not yet read desktop theme settings or switch themes at runtime.
+
+```perl
+$client->subscribe('icons.changed');
+$client->icons(['folder', 'utilities-terminal'], sub ($c, $reply) {
+    return unless $reply->{status} eq 'ok';
+    my $paths = $reply->{value}{paths};
+    say $paths->{folder} // 'Not found';
+});
+$client->icon_info;
+```
+
+Each lookup accepts up to 256 names. Results contain theme, size,
+revision, live and paths. Missing icons return null. The service caches
+up to 4096 named hits or misses. Absolute icon filenames are checked
+on each request; they are not watched. When the cache reaches its limit
+it is cleared to keep memory use bounded.
+
+After an icons.changed event, clients should request paths again.
+If live is false, monitoring stopped and requests use fresh lookups.
+Warming and invalidation run in the service loop in this checkpoint;
+large themes may briefly delay requests.
+
 ## What comes next
 
 The service already keeps one application catalog and set of file watchers.
-Next it will add a shared icon cache. It will also own one PXDE::X11 client per desktop service instead of
+It now also maintains a shared icon cache. Next it will launch applications. It will also own one PXDE::X11 client per desktop service instead of
 one per panel or launcher. That client will still run its X11 worker in a
 separate process, so a blocked X11 request cannot stop the main service loop.
 

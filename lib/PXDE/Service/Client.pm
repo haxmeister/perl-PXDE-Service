@@ -114,6 +114,9 @@ sub applications ($self,$query='',$category='',$offset=0,$limit=256,$cb=undef) {
 }
 sub categories ($self,$cb=undef) { $self->request('applications.categories',[],$cb) }
 
+sub icons ($self,$names,$cb=undef) { $self->request('icons.lookup',[$names],$cb) }
+sub icon_info ($self,$cb=undef) { $self->request('icons.info',[],$cb) }
+
 sub _shutdown ($self,$state,$reason,$notify=1) {
     return unless $self->_active;
     $self->{state} = $state;
@@ -234,6 +237,17 @@ Request the used menu categories. Subscribe to C<applications.changed>
 before requesting the list to learn when it changes. Check the revision
 in results and events. A false live flag means monitoring has stopped;
 a reset flag means reload the whole list.
+
+=head2 icons($names, $callback = undef)
+
+Look up to 256 icon names using the service's configured theme and size.
+The reply value contains paths (a hash of names to filenames or undef),
+theme, size, revision and live. Subscribe to C<icons.changed> and look
+up paths again after an event.
+
+=head2 icon_info($callback = undef)
+
+Get the current theme, size, revision, live flag and cached name count.
 
 =head2 state, pending_count
 

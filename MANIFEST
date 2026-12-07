@@ -19,3 +19,5 @@ lib/PXDE/Service/Client.pm
 t/40-client.t
 lib/PXDE/Service/Catalog.pm
 t/50-catalog.t
+lib/PXDE/Service/Icons.pm
+t/60-icons.t

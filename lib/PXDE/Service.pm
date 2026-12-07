@@ -15,7 +15,7 @@ programs share work instead of doing the same work every time they start.
 
 This first version is a development checkpoint. It provides a secure
 local socket, an asynchronous client and event subscriptions. It also keeps a shared application catalog and watches desktop files.
-Icons and X11 state are not yet included.
+It also keeps a shared icon path cache. X11 state is not yet included.
 
 See L<PXDE::Service::Client>, L<PXDE::Service::Server> and
 L<PXDE::Service::Protocol>.

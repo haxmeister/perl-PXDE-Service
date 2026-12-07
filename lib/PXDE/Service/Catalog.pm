@@ -74,6 +74,11 @@ sub _failed ($self,$error) {
 }
 
 sub _state ($self) { (revision=>$self->{revision},live=>$self->{live} ? JSON::PP::true : JSON::PP::false) }
+sub icon_names ($self) {
+    my %seen;
+    return grep { defined($_) && length($_) && !$seen{$_}++ }
+        map { $_->{record}{icon} } @{$self->{records}};
+}
 sub categories ($self) { return {$self->_state,categories=>$self->{categories}} }
 
 sub applications ($self,$query='',$category='',$offset=0,$limit=256) {
@@ -136,6 +141,10 @@ The result contains applications, total, offset, revision and live.
 Each application has id, name, generic_name, comment, icon, categories,
 groups, keywords and terminal. Groups are the main menu categories.
 Treat returned data as read-only.
+
+=head2 icon_names
+
+Return the unique icon names from visible applications.
 
 =head2 categories
 

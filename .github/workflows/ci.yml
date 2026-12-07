@@ -25,6 +25,11 @@ jobs:
           git clone https://github.com/haxmeister/perl-PXDE-DesktopEntry.git /tmp/pxde-desktop-entry
           git -C /tmp/pxde-desktop-entry checkout c8822fc825cb66882e60acd031f9bd978e5e3ae4
           (cd /tmp/pxde-desktop-entry && perl Makefile.PL && make && make install)
+      - name: Install PXDE::IconTheme batch lookup
+        run: |
+          git clone https://github.com/haxmeister/perl-PXDE-IconTheme.git /tmp/pxde-icon-theme
+          git -C /tmp/pxde-icon-theme checkout bb39bfef7452adf82699dede19849aad8ab89dfc
+          (cd /tmp/pxde-icon-theme && perl Makefile.PL && make && make install)
       - name: Build and test
         run: |
           perl Makefile.PL

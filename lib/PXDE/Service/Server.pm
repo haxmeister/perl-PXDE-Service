@@ -7,6 +7,7 @@ use JSON::PP ();
 use PXDE::Service ();
 use PXDE::Service::IPC;
 use PXDE::Service::Catalog;
+use PXDE::Service::Icons;
 use PXDE::Service::Endpoint qw(socket_path acquire_lock peer_uid);
 use PXDE::Service::Protocol qw(encode_message decode_message valid_request valid_topic event result error_result);
 
@@ -16,6 +17,9 @@ sub new ($class, %args) {
     my $path = socket_path(delete $args{runtime_dir});
     my $catalog_enabled = delete($args{catalog}) // 1;
     my $catalog_options = delete($args{catalog_options}) // {};
+    my $icons_enabled = delete($args{icons}) // $catalog_enabled;
+    my $icon_options = delete($args{icon_options}) // {};
+    my $icon_size = delete($args{icon_size}) // 32;
     die "Unknown option: $_\n" for keys %args;
     my $lock = acquire_lock($path);
     my $self = bless { path => $path, lock => $lock, clients => {}, topics => { 'service.status' => 1 }, owner => $$ }, $class;
@@ -31,6 +35,15 @@ sub new ($class, %args) {
                 $weak->publish('applications.changed',{
                     revision=>$change->{revision},live=>$change->{live},
                     reset=>JSON::PP::true}) unless $ok;
+                $weak->{icons}->update_names([$catalog->icon_names]) if $weak->{icons};
+            });
+    }
+    if ($icons_enabled) {
+        $self->{topics}{'icons.changed'}=1;
+        my @names=$self->{catalog} ? $self->{catalog}->icon_names : ();
+        $self->{icons}=PXDE::Service::Icons->new(loop=>$loop,options=>$icon_options,
+            size=>$icon_size,names=>\@names,on_change=>sub ($icons,$info) {
+                $weak->publish('icons.changed',$info) if $weak && $weak->{listener};
             });
     }
     $self->{listener} = Linux::Event::IO::Sock::Listener->new(
@@ -88,6 +101,24 @@ sub _message ($self, $s, $bytes) {
             $reply=$ok ? result($m->{id},$value)
                 : error_result($m->{id},'invalid_args','Invalid application catalog arguments');
         }
+    } elsif ($m->{method} eq 'icons.lookup' || $m->{method} eq 'icons.info') {
+        if (!$self->{icons}) {
+            $reply=error_result($m->{id},'unavailable','Icon cache is disabled');
+        } else {
+            my $value;
+            my $ok=eval {
+                if ($m->{method} eq 'icons.lookup') {
+                    die "Expected one array argument\n" unless @{$m->{args}}==1;
+                    $value=$self->{icons}->lookup($m->{args}[0]);
+                } else {
+                    die "Unexpected arguments\n" if @{$m->{args}};
+                    $value=$self->{icons}->info;
+                }
+                1;
+            };
+            $reply=$ok ? result($m->{id},$value)
+                : error_result($m->{id},'invalid_args','Invalid icon request');
+        }
     } elsif ($m->{method} eq 'subscribe' || $m->{method} eq 'unsubscribe') {
         my ($topic) = @{$m->{args}};
         if (@{$m->{args}} != 1 || !valid_topic($topic)) {
@@ -132,6 +163,7 @@ sub publish ($self,$topic,$value) {
 sub close ($self) {
     return unless $$ == $self->{owner};
     if (my $listener = delete $self->{listener}) { $listener->close }
+    if (my $icons = delete $self->{icons}) { $icons->close }
     if (my $catalog = delete $self->{catalog}) { $catalog->close }
     my $clients = $self->{clients};
     $self->{clients} = {};
@@ -168,7 +200,8 @@ The server accepts local clients from the same user. It uses a Unix
 socket in a private runtime directory. It does not run as root.
 
 The server supports ping, subscriptions and application catalog requests.
-Event topics are C<service.status> and C<applications.changed>. Up to 32 clients
+It also provides shared icon lookup. Event topics are C<service.status>,
+C<applications.changed> and C<icons.changed>. Up to 32 clients
 may connect at once. Bad messages and clients with full output queues
 are disconnected. Idle connections are allowed.
 
@@ -180,6 +213,9 @@ Start listening. The loop belongs to the caller. The optional directory
 defaults to C<XDG_RUNTIME_DIR>. The application catalog starts by default.
 Use C<catalog =E<gt> 0> to disable it for transport-only tests.
 C<catalog_options> passes options to PXDE::DesktopEntry::Catalog.
+Icons start by default when the catalog is enabled. Set C<icons> to
+0 or 1 to control them separately. C<icon_options> passes theme and
+path options to PXDE::IconTheme. C<icon_size> defaults to 32.
 Startup fails if another service owns
 the endpoint or the directory is unsafe.
 

@@ -22,7 +22,7 @@ desktop('hidden',"Name=Hidden\nNoDisplay=true");
 desktop('other',"Name=Other App");
 my $loop=Linux::Event::Loop->new;
 my $server=PXDE::Service::Server->new(loop=>$loop,runtime_dir=>$dir,
-    catalog_options=>{data_dirs=>[$data],desktop=>'XFCE'});
+    icons=>0,catalog_options=>{data_dirs=>[$data],desktop=>'XFCE'});
 sub until_it ($test) {
     my $end=time+5;
     until ($test->()) { die "test deadline\n" if time >= $end; $loop->run_once(10) }
