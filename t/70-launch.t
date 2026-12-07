@@ -24,8 +24,11 @@ my ($path,@args)=@ARGV;
 open my $f,'>',$path or die $!;
 print {$f} join("\n",@args),"\n";
 close $f or die $!;
-select undef,undef,undef,0.25;
-exit 7;
+for (1..500) {
+    exit 7 if -e "$path.release";
+    select undef,undef,undef,0.01;
+}
+exit 99;
 CHILD
 my $out="$dir/output";
 sub desktop ($id,$name,$exec,$extra='') {
@@ -72,12 +75,14 @@ is $record->{id},'app.desktop','desktop ID';
 ok $record->{pid}>0,'PID';
 ok $record->{launch_id}>0,'launch ID';
 $other->close;
-until_it(sub { -f $out });
+is_deeply rpc($c,'applications.running')->{value},[$record],
+    'child is tracked after requesting client closes';
+file("$out.release",'');
+until_it(sub { grep {$_->{topic} eq 'applications.exited'} @events });
 open my $fh,'<',$out or die $!;
 my $text=do { local $/; <$fh> };
 close $fh;
 is $text,"$arg\n",'literal argument passed without shell';
-until_it(sub { grep {$_->{topic} eq 'applications.exited'} @events });
 my ($event)=grep {$_->{topic} eq 'applications.exited'} @events;
 is $event->{value}{launch_id},$record->{launch_id},'exit correlated';
 is $event->{value}{pid},$record->{pid},'exit PID';
