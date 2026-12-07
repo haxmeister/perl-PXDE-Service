@@ -1,6 +1,6 @@
 package PXDE::Service::Icons;
 use v5.36;
-use PXDE::IconTheme 0.001;
+use PXDE::IconTheme 0.002;
 use Scalar::Util qw(weaken);
 use JSON::PP ();
 
@@ -43,8 +43,7 @@ sub _catalog_names ($names) {
 sub _resolve ($self,$names) {
     return {} unless @$names;
     my $t=$self->{theme};
-    return $t->lookup_many($names,size=>$self->{size}) if $t->can('lookup_many');
-    return {map { $_=>scalar $t->lookup($_,size=>$self->{size}) } @$names};
+    return $t->lookup_many($names,size=>$self->{size});
 }
 sub _fill ($self,$names) {
     my $found=$self->_resolve($names);

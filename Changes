@@ -8,3 +8,4 @@ Revision history for PXDE-Service
     - Add event subscriptions and server-side publishing.
     - Keep a warm, searchable application catalog with change events.
     - Warm and share icon paths, cache misses and watch icon theme changes.
+    - Require PXDE::IconTheme 0.002 for batch lookup.

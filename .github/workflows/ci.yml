@@ -28,7 +28,7 @@ jobs:
       - name: Install PXDE::IconTheme batch lookup
         run: |
           git clone https://github.com/haxmeister/perl-PXDE-IconTheme.git /tmp/pxde-icon-theme
-          git -C /tmp/pxde-icon-theme checkout bb39bfef7452adf82699dede19849aad8ab89dfc
+          git -C /tmp/pxde-icon-theme checkout 924eca0186997cce4e62894009b74b1e41fa2031
           (cd /tmp/pxde-icon-theme && perl Makefile.PL && make && make install)
       - name: Build and test
         run: |

@@ -6,8 +6,8 @@ socket. No X11 server or graphical library is needed for this checkpoint.
 
 ## Build and test
 
-You need Linux, Perl 5.36 or newer, Linux::Event 0.120 or newer, PXDE::DesktopEntry 0.001 or newer, and PXDE::IconTheme 0.001 or newer.
-For faster cold icon lookup, use the batch lookup development branch of PXDE::IconTheme.
+You need Linux, Perl 5.36 or newer, Linux::Event 0.120 or newer, PXDE::DesktopEntry 0.001 or newer, and PXDE::IconTheme 0.002 or newer.
+Until 0.002 is released, install it from the feature/batch-icon-lookup branch of PXDE::IconTheme.
 
 ```sh
 perl Makefile.PL
