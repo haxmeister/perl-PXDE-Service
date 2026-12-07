@@ -6,3 +6,4 @@ Revision history for PXDE-Service
     - Add framed JSON requests, ping replies and bounded connections.
     - Add an asynchronous client with bounded pending requests and timeouts.
     - Add event subscriptions and server-side publishing.
+    - Keep a warm, searchable application catalog with change events.

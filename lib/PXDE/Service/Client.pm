@@ -109,6 +109,11 @@ sub ping ($self,$cb=undef) { $self->request('ping',[],$cb) }
 sub subscribe ($self,$topic,$cb=undef) { $self->request('subscribe',[$topic],$cb) }
 sub unsubscribe ($self,$topic,$cb=undef) { $self->request('unsubscribe',[$topic],$cb) }
 
+sub applications ($self,$query='',$category='',$offset=0,$limit=256,$cb=undef) {
+    $self->request('applications.list',[$query,$category,$offset,$limit],$cb);
+}
+sub categories ($self,$cb=undef) { $self->request('applications.categories',[],$cb) }
+
 sub _shutdown ($self,$state,$reason,$notify=1) {
     return unless $self->_active;
     $self->{state} = $state;
@@ -216,6 +221,19 @@ Check that the service is responding.
 Start or stop receiving a topic. The change is active when the server
 processes the request. Check the reply for success. Subscriptions last
 only for this connection. Events have a topic and a value.
+
+=head2 applications($query = '', $category = '', $offset = 0, $limit = 256, $callback = undef)
+
+Request a page of matching applications. The result contains a list,
+total count, revision, offset and live flag. If a revision changes
+while reading pages, start again at offset zero.
+
+=head2 categories($callback = undef)
+
+Request the used menu categories. Subscribe to C<applications.changed>
+before requesting the list to learn when it changes. Check the revision
+in results and events. A false live flag means monitoring has stopped;
+a reset flag means reload the whole list.
 
 =head2 state, pending_count
 

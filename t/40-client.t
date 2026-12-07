@@ -11,7 +11,7 @@ plan skip_all => 'service refuses root; run as a normal user' if !$< || !$>;
 my $dir = tempdir(CLEANUP=>1);
 chmod 0700,$dir or die $!;
 my $loop = Linux::Event::Loop->new;
-my $server = PXDE::Service::Server->new(loop=>$loop,runtime_dir=>$dir);
+my $server = PXDE::Service::Server->new(loop=>$loop,runtime_dir=>$dir,catalog=>0);
 sub until_it ($test) {
     my $end = time+4;
     until ($test->()) {

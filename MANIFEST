@@ -17,3 +17,5 @@ t/20-endpoint.t
 t/30-server.t
 lib/PXDE/Service/Client.pm
 t/40-client.t
+lib/PXDE/Service/Catalog.pm
+t/50-catalog.t

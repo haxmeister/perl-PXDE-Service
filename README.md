@@ -6,7 +6,7 @@ socket. No X11 server or graphical library is needed for this checkpoint.
 
 ## Build and test
 
-You need Linux, Perl 5.36 or newer, and Linux::Event 0.120 or newer.
+You need Linux, Perl 5.36 or newer, Linux::Event 0.120 or newer, and PXDE::DesktopEntry 0.001 or newer.
 
 ```sh
 perl Makefile.PL
@@ -88,10 +88,41 @@ This topic is for testing the subscription system; real desktop events
 will be added in later milestones. Clients cannot publish events.
 Subscriptions end when the connection closes.
 
+## Shared applications
+
+The service loads the desktop-entry catalog at startup and keeps a
+sorted list of visible applications in memory. One set of file watches
+keeps it up to date. Searches and category requests do not read desktop
+files again.
+
+Subscribe to `applications.changed` before requesting the first list.
+Use these client methods when the connection is ready:
+
+```perl
+$client->subscribe('applications.changed');
+$client->applications('', '', 0, 256, sub ($c, $reply) {
+    return unless $reply->{status} eq 'ok';
+    say $_->{name} for @{$reply->{value}{applications}};
+});
+$client->categories;
+```
+
+The list arguments are search text, category ID, offset and page size.
+Use empty strings for all applications and all categories. The default
+page size is 256. A list reply has applications, total, offset, revision
+and live. Each record includes its desktop ID, name, description,
+icon name, categories, menu groups, keywords and terminal flag.
+
+For larger lists, request the next offset until you reach total. If
+the revision changes between pages, start again at zero. Change events
+include added, removed and updated IDs and a new revision. A reset
+event means reload the list. If live is false, the catalog is no longer
+being watched; its last known list may be stale.
+
 ## What comes next
 
-The service will keep one application catalog, icon cache and set of file
-watchers. It will also own one PXDE::X11 client per desktop service instead of
+The service already keeps one application catalog and set of file watchers.
+Next it will add a shared icon cache. It will also own one PXDE::X11 client per desktop service instead of
 one per panel or launcher. That client will still run its X11 worker in a
 separate process, so a blocked X11 request cannot stop the main service loop.
 

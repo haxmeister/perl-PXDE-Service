@@ -6,6 +6,7 @@ use Scalar::Util qw(weaken refaddr);
 use JSON::PP ();
 use PXDE::Service ();
 use PXDE::Service::IPC;
+use PXDE::Service::Catalog;
 use PXDE::Service::Endpoint qw(socket_path acquire_lock peer_uid);
 use PXDE::Service::Protocol qw(encode_message decode_message valid_request valid_topic event result error_result);
 
@@ -13,11 +14,25 @@ sub new ($class, %args) {
     die "Linux is required\n" unless $^O eq 'linux';
     my $loop = delete($args{loop}) // die "loop is required\n";
     my $path = socket_path(delete $args{runtime_dir});
+    my $catalog_enabled = delete($args{catalog}) // 1;
+    my $catalog_options = delete($args{catalog_options}) // {};
     die "Unknown option: $_\n" for keys %args;
     my $lock = acquire_lock($path);
     my $self = bless { path => $path, lock => $lock, clients => {}, topics => { 'service.status' => 1 }, owner => $$ }, $class;
     my $weak = $self;
     weaken($weak);
+    if ($catalog_enabled) {
+        $self->{topics}{'applications.changed'}=1;
+        $self->{catalog}=PXDE::Service::Catalog->new(loop=>$loop,options=>$catalog_options,
+            on_change=>sub ($catalog,$change) {
+                return unless $weak && $weak->{listener};
+                # A very large change can be represented as an invalidation.
+                my $ok=eval { $weak->publish('applications.changed',$change); 1 };
+                $weak->publish('applications.changed',{
+                    revision=>$change->{revision},live=>$change->{live},
+                    reset=>JSON::PP::true}) unless $ok;
+            });
+    }
     $self->{listener} = Linux::Event::IO::Sock::Listener->new(
         loop => $loop, unix => $path, permissions => 0600, unlink_on_close => 1,
         on_accept => sub ($listener, $s) {
@@ -55,6 +70,24 @@ sub _message ($self, $s, $bytes) {
         $reply = @{$m->{args}}
             ? error_result($m->{id}, 'invalid_args', 'ping takes no arguments')
             : result($m->{id}, { pong => JSON::PP::true, version => $PXDE::Service::VERSION });
+    } elsif ($m->{method} eq 'applications.list' || $m->{method} eq 'applications.categories') {
+        if (!$self->{catalog}) {
+            $reply=error_result($m->{id},'unavailable','Application catalog is disabled');
+        } else {
+            my $value;
+            my $ok=eval {
+                if ($m->{method} eq 'applications.list') {
+                    die "Too many arguments\n" if @{$m->{args}}>4;
+                    $value=$self->{catalog}->applications(@{$m->{args}});
+                } else {
+                    die "Unexpected arguments\n" if @{$m->{args}};
+                    $value=$self->{catalog}->categories;
+                }
+                1;
+            };
+            $reply=$ok ? result($m->{id},$value)
+                : error_result($m->{id},'invalid_args','Invalid application catalog arguments');
+        }
     } elsif ($m->{method} eq 'subscribe' || $m->{method} eq 'unsubscribe') {
         my ($topic) = @{$m->{args}};
         if (@{$m->{args}} != 1 || !valid_topic($topic)) {
@@ -73,7 +106,10 @@ sub _message ($self, $s, $bytes) {
     }
     # The frame is accepted even when send returns false at the high
     # watermark. Disconnect slow clients rather than grow the queue.
-    my $ok = eval { $s->send_message($reply) };
+    my $encoded=eval { encode_message($reply) };
+    $encoded=encode_message(error_result($m->{id},'response_too_large',
+        'Response is too large; request a smaller page')) unless defined $encoded;
+    my $ok = eval { $s->send($encoded) };
     $s->close unless $ok;
 }
 
@@ -96,6 +132,7 @@ sub publish ($self,$topic,$value) {
 sub close ($self) {
     return unless $$ == $self->{owner};
     if (my $listener = delete $self->{listener}) { $listener->close }
+    if (my $catalog = delete $self->{catalog}) { $catalog->close }
     my $clients = $self->{clients};
     $self->{clients} = {};
     $_->{stream}->close for values %$clients;
@@ -130,8 +167,8 @@ PXDE::Service::Server - Headless local desktop service
 The server accepts local clients from the same user. It uses a Unix
 socket in a private runtime directory. It does not run as root.
 
-The server supports C<ping>, C<subscribe> and C<unsubscribe> requests.
-The only initial event topic is C<service.status>. Up to 32 clients
+The server supports ping, subscriptions and application catalog requests.
+Event topics are C<service.status> and C<applications.changed>. Up to 32 clients
 may connect at once. Bad messages and clients with full output queues
 are disconnected. Idle connections are allowed.
 
@@ -140,7 +177,10 @@ are disconnected. Idle connections are allowed.
 =head2 new(loop => $loop, runtime_dir => $dir)
 
 Start listening. The loop belongs to the caller. The optional directory
-defaults to C<XDG_RUNTIME_DIR>. Startup fails if another service owns
+defaults to C<XDG_RUNTIME_DIR>. The application catalog starts by default.
+Use C<catalog =E<gt> 0> to disable it for transport-only tests.
+C<catalog_options> passes options to PXDE::DesktopEntry::Catalog.
+Startup fails if another service owns
 the endpoint or the directory is unsafe.
 
 =head2 path

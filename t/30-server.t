@@ -13,11 +13,11 @@ plan skip_all => 'service refuses root; run as a normal user' if !$< || !$>;
 my $dir = tempdir(CLEANUP=>1);
 chmod 0700,$dir or die $!;
 my $loop = Linux::Event::Loop->new;
-my $server = PXDE::Service::Server->new(loop=>$loop,runtime_dir=>$dir);
+my $server = PXDE::Service::Server->new(loop=>$loop,runtime_dir=>$dir,catalog=>0);
 my $path = $server->path;
 ok -S $path, 'socket exists';
 is((stat($path))[2]&0777,0600,'socket mode');
-ok !eval { PXDE::Service::Server->new(loop=>$loop,runtime_dir=>$dir); 1 }, 'duplicate server rejected';
+ok !eval { PXDE::Service::Server->new(loop=>$loop,runtime_dir=>$dir,catalog=>0); 1 }, 'duplicate server rejected';
 
 sub pump_until ($test) {
     my $until = time + 3;
@@ -97,7 +97,7 @@ my $stale = IO::Socket::UNIX->new(Type=>SOCK_STREAM,Local=>$path,Listen=>1) or d
 chmod 0600,$path or die $!;
 close $stale;
 ok -S $path,'stale socket remains';
-my $again = PXDE::Service::Server->new(loop=>$loop,runtime_dir=>$dir);
+my $again = PXDE::Service::Server->new(loop=>$loop,runtime_dir=>$dir,catalog=>0);
 ok -S $again->path,'stale socket recovered';
 $again->close;
 done_testing;

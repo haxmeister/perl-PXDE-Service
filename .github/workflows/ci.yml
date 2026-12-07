@@ -20,6 +20,11 @@ jobs:
           git clone https://github.com/haxmeister/perl-linux-event.git /tmp/linux-event
           git -C /tmp/linux-event checkout 2d729e0e1032c2267a2a55ed15a1a71d3e5a8dd8
           (cd /tmp/linux-event && perl Makefile.PL && make && make install)
+      - name: Install PXDE::DesktopEntry
+        run: |
+          git clone https://github.com/haxmeister/perl-PXDE-DesktopEntry.git /tmp/pxde-desktop-entry
+          git -C /tmp/pxde-desktop-entry checkout c8822fc825cb66882e60acd031f9bd978e5e3ae4
+          (cd /tmp/pxde-desktop-entry && perl Makefile.PL && make && make install)
       - name: Build and test
         run: |
           perl Makefile.PL
