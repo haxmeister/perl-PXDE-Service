@@ -1,0 +1,6 @@
+Revision history for PXDE-Service
+
+0.001  (unreleased)
+    - Add the first headless IPC checkpoint.
+    - Use a private Unix socket, peer checks and a single-instance lock.
+    - Add framed JSON requests, ping replies and bounded connections.

@@ -1,0 +1,17 @@
+LICENSE
+MANIFEST
+Changes
+MANIFEST.SKIP
+Makefile.PL
+README.md
+SECURITY.md
+bin/pxde-service
+lib/PXDE/Service.pm
+lib/PXDE/Service/Endpoint.pm
+lib/PXDE/Service/IPC.pm
+lib/PXDE/Service/Protocol.pm
+lib/PXDE/Service/Server.pm
+t/00-load.t
+t/10-protocol.t
+t/20-endpoint.t
+t/30-server.t

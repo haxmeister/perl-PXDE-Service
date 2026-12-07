@@ -1,0 +1,28 @@
+name: CI
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  headless:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        perl: ['5.36', '5.44']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shogo82148/actions-setup-perl@v1
+        with:
+          perl-version: ${{ matrix.perl }}
+      - run: sudo apt-get update && sudo apt-get install -y libssl-dev
+      - name: Install Linux::Event 0.120
+        run: |
+          git clone https://github.com/haxmeister/perl-linux-event.git /tmp/linux-event
+          git -C /tmp/linux-event checkout 2d729e0e1032c2267a2a55ed15a1a71d3e5a8dd8
+          (cd /tmp/linux-event && perl Makefile.PL && make && make install)
+      - name: Build and test
+        run: |
+          perl Makefile.PL
+          make
+          env -u DISPLAY make test
+          make disttest

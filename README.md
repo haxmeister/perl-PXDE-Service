@@ -1,0 +1,70 @@
+# PXDE::Service
+
+PXDE::Service is a shared desktop service for PXDE. It runs as the desktop user
+and helps desktop programs share work. It uses Linux::Event and a local Unix
+socket. No X11 server or graphical library is needed for this checkpoint.
+
+## Build and test
+
+You need Linux, Perl 5.36 or newer, and Linux::Event 0.120 or newer.
+
+```sh
+perl Makefile.PL
+make
+make test
+```
+
+Run the tests as a normal user, not root. The socket tests use private temporary
+directories. They do not touch your desktop session.
+
+## Start the service
+
+```sh
+perl -Mblib bin/pxde-service
+```
+
+The service runs in the foreground. Press Ctrl+C to stop it, or send SIGTERM.
+It listens at `$XDG_RUNTIME_DIR/pxde-service.sock`. The runtime directory must
+already exist, belong to you, and have mode 0700. Use `--runtime-dir DIR` for
+an isolated test. Do not start the service with sudo.
+
+The socket has mode 0600. The service checks each client's Linux user ID.
+It accepts at most 32 clients. A lock prevents a second service from using
+the same endpoint. The lock file stays in the runtime directory; this is
+normal. A socket left by a crash is removed only when a connection attempt
+shows it is no longer listening.
+
+## Protocol
+
+A four-byte unsigned big-endian length comes before each UTF-8 JSON object.
+The maximum payload is 2 MiB. The service closes a connection if the frame
+or request is invalid, or if output builds up past the queue watermark.
+
+The first request is:
+
+```json
+{"v":1,"type":"request","id":1,"method":"ping","args":[]}
+```
+
+The reply has the same ID:
+
+```json
+{"v":1,"type":"result","id":1,"status":"ok","value":{"pong":true,"version":"0.001"}}
+```
+
+Unknown methods and bad arguments return an error reply. The next checkpoint
+will add the public asynchronous client, request timers and event subscriptions.
+
+## What comes next
+
+The service will keep one application catalog, icon cache and set of file
+watchers. It will also own one PXDE::X11 client per desktop service instead of
+one per panel or launcher. That client will still run its X11 worker in a
+separate process, so a blocked X11 request cannot stop the main service loop.
+
+This is an early development checkpoint, not a desktop session manager.
+It is not yet connected to the launcher or panel.
+
+## License
+
+MIT. See LICENSE.
