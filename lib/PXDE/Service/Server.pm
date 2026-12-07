@@ -15,7 +15,7 @@ sub new ($class, %args) {
     my $path = socket_path(delete $args{runtime_dir});
     die "Unknown option: $_\n" for keys %args;
     my $lock = acquire_lock($path);
-    my $self = bless { path => $path, lock => $lock, clients => {}, topics => { 'service.status' => 1 }, owner => $ }, $class;
+    my $self = bless { path => $path, lock => $lock, clients => {}, topics => { 'service.status' => 1 }, owner => $$ }, $class;
     my $weak = $self;
     weaken($weak);
     $self->{listener} = Linux::Event::IO::Sock::Listener->new(
@@ -78,7 +78,7 @@ sub _message ($self, $s, $bytes) {
 }
 
 sub publish ($self,$topic,$value) {
-    die "Server cannot cross fork\n" unless $ == $self->{owner};
+    die "Server cannot cross fork\n" unless $$ == $self->{owner};
     die "Service is closed\n" unless $self->{listener};
     die "Unknown topic\n" unless valid_topic($topic) && $self->{topics}{$topic};
     my $bytes = encode_message(event($topic,$value));
