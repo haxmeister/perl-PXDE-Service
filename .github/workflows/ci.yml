@@ -14,7 +14,7 @@ jobs:
       - uses: shogo82148/actions-setup-perl@v1
         with:
           perl-version: ${{ matrix.perl }}
-      - run: sudo apt-get update && sudo apt-get install -y libssl-dev
+      - run: sudo apt-get update && sudo apt-get install -y libssl-dev libxcb1 xvfb xauth
       - name: Install Linux::Event 0.120
         run: |
           git clone https://github.com/haxmeister/perl-linux-event.git /tmp/linux-event
@@ -30,7 +30,17 @@ jobs:
           git clone https://github.com/haxmeister/perl-PXDE-IconTheme.git /tmp/pxde-icon-theme
           git -C /tmp/pxde-icon-theme checkout 924eca0186997cce4e62894009b74b1e41fa2031
           (cd /tmp/pxde-icon-theme && perl Makefile.PL && make && make install)
+      - name: Install PXDE::XCB and PXDE::X11
+        run: |
+          git clone https://github.com/haxmeister/perl-PXDE-XCB.git /tmp/pxde-xcb
+          git -C /tmp/pxde-xcb checkout 90ebd254e19a19483e8a9113e71ff23b23b8740b
+          (cd /tmp/pxde-xcb && perl Makefile.PL && make && make install)
+          git clone https://github.com/haxmeister/perl-PXDE-X11.git /tmp/pxde-x11
+          git -C /tmp/pxde-x11 checkout 6a5f53efcfb7ff8fadc3abec10e51700db9667ac
+          (cd /tmp/pxde-x11 && perl Makefile.PL && make && make install)
       - name: Build and test
+        env:
+          PXDE_X11_REQUIRE_XVFB: '1'
         run: |
           perl Makefile.PL
           make

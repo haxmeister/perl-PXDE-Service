@@ -120,6 +120,16 @@ sub icon_info ($self,$cb=undef) { $self->request('icons.info',[],$cb) }
 sub launch ($self,$id,$options={},$cb=undef) { $self->request('applications.launch',[$id,$options],$cb) }
 sub running ($self,$cb=undef) { $self->request('applications.running',[],$cb) }
 
+sub desktop_info ($self,$cb=undef) { $self->request('desktop.info',[],$cb) }
+sub desktop_snapshot ($self,$offset=0,$limit=128,$cb=undef) {
+    $self->request('desktop.snapshot',[$offset,$limit],$cb);
+}
+sub activate_window ($self,$id,$time=0,$cb=undef) { $self->request('desktop.activate_window',[$id,$time],$cb) }
+sub minimize_window ($self,$id,$cb=undef) { $self->request('desktop.minimize_window',[$id],$cb) }
+sub close_window ($self,$id,$time=0,$cb=undef) { $self->request('desktop.close_window',[$id,$time],$cb) }
+sub switch_workspace ($self,$index,$time=0,$cb=undef) { $self->request('desktop.switch_workspace',[$index,$time],$cb) }
+sub move_window ($self,$id,$index,$cb=undef) { $self->request('desktop.move_window',[$id,$index],$cb) }
+
 sub _shutdown ($self,$state,$reason,$notify=1) {
     return unless $self->_active;
     $self->{state} = $state;
@@ -263,6 +273,25 @@ reply means the direct child started. It does not promise a window.
 Get a list of direct children still tracked by the service.
 Subscribe to C<applications.exited> to receive their exit status.
 Closing the client does not stop a launched app.
+
+=head2 desktop_info($callback = undef), desktop_snapshot($offset = 0, $limit = 128, $callback = undef)
+
+Get desktop state or a page of windows from the shared X11 worker.
+Subscribe to C<desktop.changed> to learn when to reload. A snapshot
+contains the same desktop and window fields as PXDE::X11, with state,
+revision, total and offset added. Restart at offset zero if the revision
+changes between pages. The worker must be ready for a valid desktop state.
+
+=head2 activate_window($id, $time = 0, $callback = undef), minimize_window($id, $callback = undef)
+
+=head2 close_window($id, $time = 0, $callback = undef), switch_workspace($index, $time = 0, $callback = undef)
+
+=head2 move_window($id, $index, $callback = undef)
+
+Send desktop control requests without blocking. IDs and timestamps
+follow PXDE::X11. A successful reply has value.status equal to sent.
+The window manager may still refuse the operation. Watch desktop changes
+for confirmation. Never replay a request with an unknown outcome.
 
 =head2 state, pending_count
 

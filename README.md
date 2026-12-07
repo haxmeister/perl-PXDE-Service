@@ -195,10 +195,43 @@ Child input and output go to /dev/null rather than an IPC pipe.
 This avoids tying child output to a short-lived launcher. It also
 means application stderr is not collected by this version.
 
+## X11 desktop state
+
+Install PXDE::X11 0.004 (and its PXDE::XCB dependency) to use X11.
+The executable enables X11 when DISPLAY is set. Use --no-x11 for a
+headless service, or --x11 --display :1 to select a display explicitly.
+The embedded server API enables X11 only with x11 => 1.
+
+One private X11 worker handles all window and workspace monitoring.
+The service loop does not make blocking X11 calls.
+
+```perl
+$client->subscribe('desktop.changed');
+$client->desktop_snapshot(0, 128, sub ($c, $reply) {
+    return unless $reply->{status} eq 'ok';
+    my $state = $reply->{value};
+    return unless $state->{state} eq 'ready';
+    say $_->{title} for @{$state->{windows}};
+});
+```
+
+Snapshots contain window data (including optional small window icons),
+workspace information, active window, revision, total and offset.
+Fetch additional pages if needed. If the revision changes, start again.
+Events contain the new revision and state, not the entire window list.
+
+Use activate_window, minimize_window, close_window, switch_workspace
+and move_window to send control requests. A sent result only means the
+X server accepted the request. Watch the next snapshot to confirm changes.
+A worker failure clears the desktop snapshot and leaves other service
+functions available. Restart the service to start a new worker.
+On shutdown the executable waits for the X11 worker to be reaped,
+but not for launched desktop applications.
+
 ## What comes next
 
 The service already keeps one application catalog and set of file watchers.
-It now also maintains a shared icon cache. It can now launch applications and track their direct child processes. It will also own one PXDE::X11 client per desktop service instead of
+It now also maintains a shared icon cache. It can now launch applications and track their direct child processes. It also owns one PXDE::X11 client per desktop service instead of
 one per panel or launcher. That client will still run its X11 worker in a
 separate process, so a blocked X11 request cannot stop the main service loop.
 

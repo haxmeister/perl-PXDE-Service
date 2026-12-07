@@ -9,6 +9,7 @@ use PXDE::Service::IPC;
 use PXDE::Service::Catalog;
 use PXDE::Service::Icons;
 use PXDE::Service::Launcher;
+use PXDE::Service::Desktop;
 use PXDE::Service::Endpoint qw(socket_path acquire_lock peer_uid);
 use PXDE::Service::Protocol qw(encode_message decode_message valid_request valid_topic event result error_result);
 
@@ -22,6 +23,9 @@ sub new ($class, %args) {
     my $icon_options = delete($args{icon_options}) // {};
     my $icon_size = delete($args{icon_size}) // 32;
     my $terminal = delete $args{terminal};
+    my $x11 = delete($args{x11}) // 0;
+    my $display = delete $args{display};
+    my $x11_timeout = delete($args{x11_timeout}) // 5;
     die "Unknown option: $_\n" for keys %args;
     my $lock = acquire_lock($path);
     my $self = bless { path => $path, lock => $lock, clients => {}, topics => { 'service.status' => 1 }, owner => $$ }, $class;
@@ -55,6 +59,13 @@ sub new ($class, %args) {
                 $weak->publish('icons.changed',$info) if $weak && $weak->{listener};
             });
     }
+    if ($x11) {
+        $self->{topics}{'desktop.changed'}=1;
+        $self->{desktop}=PXDE::Service::Desktop->new(loop=>$loop,display=>$display,
+            timeout=>$x11_timeout,on_change=>sub ($desktop,$info) {
+                $weak->publish('desktop.changed',$info) if $weak && $weak->{listener};
+            });
+    }
     $self->{listener} = Linux::Event::IO::Sock::Listener->new(
         loop => $loop, unix => $path, permissions => 0600, unlink_on_close => 1,
         on_accept => sub ($listener, $s) {
@@ -63,7 +74,7 @@ sub new ($class, %args) {
                 $s->close;
                 return;
             }
-            $weak->{clients}{refaddr($s)} = { stream=>$s, subscriptions=>{} };
+            $weak->{clients}{refaddr($s)} = { stream=>$s, subscriptions=>{}, pending=>{} };
         },
         on_error => sub ($listener, $error) { warn "Service listener: $error\n" },
         stream => {
@@ -87,6 +98,8 @@ sub _message ($self, $s, $bytes) {
     return $s->close unless exists $self->{clients}{refaddr($s)};
     my $m = eval { decode_message($bytes) };
     return $s->close unless $m && valid_request($m);
+    my $client=$self->{clients}{refaddr($s)};
+    return $s->close if exists $client->{pending}{$m->{id}};
     my $reply;
     if ($m->{method} eq 'ping') {
         $reply = @{$m->{args}}
@@ -140,6 +153,42 @@ sub _message ($self, $s, $bytes) {
             $reply=$ok ? result($m->{id},$value)
                 : error_result($m->{id},'invalid_args','Invalid icon request');
         }
+    } elsif ($m->{method} eq 'desktop.snapshot' || $m->{method} eq 'desktop.info') {
+        if (!$self->{desktop}) {
+            $reply=error_result($m->{id},'unavailable','X11 is disabled');
+        } else {
+            my $value;
+            my $ok=eval {
+                if ($m->{method} eq 'desktop.snapshot') {
+                    die "Too many arguments\n" if @{$m->{args}}>2;
+                    $value=$self->{desktop}->snapshot(@{$m->{args}});
+                } else {
+                    die "Unexpected arguments\n" if @{$m->{args}};
+                    $value=$self->{desktop}->info;
+                }
+                1;
+            };
+            $reply=$ok ? result($m->{id},$value)
+                : error_result($m->{id},'invalid_args','Invalid desktop arguments');
+        }
+    } elsif ($m->{method} =~ /\Adesktop\.(activate_window|minimize_window|close_window|switch_workspace|move_window)\z/) {
+        my $method=$1;
+        if (!$self->{desktop}) {
+            $reply=error_result($m->{id},'unavailable','X11 is disabled');
+        } else {
+            my $id=$m->{id};
+            $client->{pending}{$id}=1;
+            my $weak=$self; weaken($weak);
+            my $stream=$s; weaken($stream);
+            $self->{desktop}->control($method,$m->{args},sub ($value,$code,$error) {
+                return unless $weak && $stream;
+                my $current=$weak->{clients}{refaddr($stream)} or return;
+                return unless delete $current->{pending}{$id};
+                $weak->_reply($stream,defined($value) ? result($id,$value)
+                    : error_result($id,$code,$error));
+            });
+            return;
+        }
     } elsif ($m->{method} eq 'subscribe' || $m->{method} eq 'unsubscribe') {
         my ($topic) = @{$m->{args}};
         if (@{$m->{args}} != 1 || !valid_topic($topic)) {
@@ -156,10 +205,14 @@ sub _message ($self, $s, $bytes) {
     } else {
         $reply = error_result($m->{id}, 'unknown_method', 'Unknown method');
     }
+    $self->_reply($s,$reply);
+}
+
+sub _reply ($self,$s,$reply) {
     # The frame is accepted even when send returns false at the high
     # watermark. Disconnect slow clients rather than grow the queue.
     my $encoded=eval { encode_message($reply) };
-    $encoded=encode_message(error_result($m->{id},'response_too_large',
+    $encoded=encode_message(error_result($reply->{id},'response_too_large',
         'Response is too large; request a smaller page')) unless defined $encoded;
     my $ok = eval { $s->send($encoded) };
     $s->close unless $ok;
@@ -181,6 +234,9 @@ sub publish ($self,$topic,$value) {
     return $sent;
 }
 
+sub desktop_pid ($self) { $self->{desktop} ? $self->{desktop}->pid : undef }
+sub desktop_reaped ($self) { !$self->{desktop} || $self->{desktop}->is_reaped }
+
 sub close ($self) {
     return unless $$ == $self->{owner};
     if (my $listener = delete $self->{listener}) { $listener->close }
@@ -190,6 +246,7 @@ sub close ($self) {
     my $clients = $self->{clients};
     $self->{clients} = {};
     $_->{stream}->close for values %$clients;
+    $self->{desktop}->close if $self->{desktop};
     delete $self->{lock};
     return;
 }
@@ -240,6 +297,8 @@ Icons start by default when the catalog is enabled. Set C<icons> to
 0 or 1 to control them separately. C<icon_options> passes theme and
 path options to PXDE::IconTheme. C<icon_size> defaults to 32.
 C<terminal> is an optional array of arguments used to start terminal apps.
+Set C<x11 =E<gt> 1> to start an isolated desktop worker. Optional C<display>
+and C<x11_timeout> select the X server and worker timeout (default 5 seconds).
 Startup fails if another service owns
 the endpoint or the directory is unsafe.
 
@@ -257,6 +316,11 @@ Send an event to all clients subscribed to the topic. Returns the number
 of clients that accepted the event without backpressure. Unknown topics
 and oversized messages raise an exception. Clients cannot publish events.
 This is an API for code running inside the service.
+
+=head2 desktop_pid, desktop_reaped
+
+Return the worker PID (undef if disabled) and whether it has been reaped.
+After closing the server, keep driving the loop until desktop_reaped.
 
 =head2 close
 

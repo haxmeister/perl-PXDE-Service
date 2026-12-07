@@ -23,3 +23,6 @@ lib/PXDE/Service/Icons.pm
 t/60-icons.t
 lib/PXDE/Service/Launcher.pm
 t/70-launch.t
+lib/PXDE/Service/Desktop.pm
+t/80-desktop.t
+t/PXDETestServer.pm
