@@ -157,10 +157,48 @@ If live is false, monitoring stopped and requests use fresh lookups.
 Warming and invalidation run in the service loop in this checkpoint;
 large themes may briefly delay requests.
 
+## Launch applications
+
+Set the terminal program when starting the service if you need terminal
+applications. The default is xterm. XFCE users can use:
+
+```sh
+perl -Mblib bin/pxde-service --icon-theme Tango --terminal xfce4-terminal
+```
+
+The service launches visible applications by desktop ID. It uses the
+desktop entry's Exec command, not a shell command supplied by a client.
+D-Bus activation uses Exec fallback for now.
+
+```perl
+$client->subscribe('applications.exited');
+$client->launch('example.desktop', {}, sub ($c, $reply) {
+    return unless $reply->{status} eq 'ok';
+    say $reply->{value}{pid};
+});
+$client->running;
+```
+
+The options may include files (absolute paths), urls, or action (a
+desktop action ID). The terminal command and environment are set on the
+service, not by clients. A launch reply includes a launch ID and PID.
+Up to 256 direct children are tracked at once. Exit events contain
+the launch ID, desktop ID, PID, exit code and signal.
+
+Closing the launcher window or its IPC connection does not stop an
+application. Stopping the service does not send signals to apps.
+Linux::Event reaps direct children during normal service operation.
+Apps can start other processes or hand work to an existing instance,
+so this is not a list of all desktop windows or all running apps.
+
+Child input and output go to /dev/null rather than an IPC pipe.
+This avoids tying child output to a short-lived launcher. It also
+means application stderr is not collected by this version.
+
 ## What comes next
 
 The service already keeps one application catalog and set of file watchers.
-It now also maintains a shared icon cache. Next it will launch applications. It will also own one PXDE::X11 client per desktop service instead of
+It now also maintains a shared icon cache. It can now launch applications and track their direct child processes. It will also own one PXDE::X11 client per desktop service instead of
 one per panel or launcher. That client will still run its X11 worker in a
 separate process, so a blocked X11 request cannot stop the main service loop.
 

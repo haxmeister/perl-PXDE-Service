@@ -7,11 +7,11 @@ use Linux::Event::Kernel::Signal;
 use PXDE::Service;
 use PXDE::Service::Server;
 
-my ($dir, $help, $version, $theme, $size);
-GetOptions('runtime-dir=s' => \$dir, 'icon-theme=s' => \$theme, 'icon-size=i' => \$size, 'help' => \$help, 'version' => \$version)
+my ($dir, $help, $version, $theme, $size, $terminal);
+GetOptions('runtime-dir=s' => \$dir, 'icon-theme=s' => \$theme, 'icon-size=i' => \$size, 'terminal=s' => \$terminal, 'help' => \$help, 'version' => \$version)
     or die "Try --help\n";
 die "Unexpected arguments\n" if @ARGV;
-if ($help) { say "Usage: pxde-service [--runtime-dir DIR] [--icon-theme THEME] [--icon-size N] [--version] [--help]"; exit 0 }
+if ($help) { say "Usage: pxde-service [--runtime-dir DIR] [--icon-theme THEME] [--icon-size N] [--terminal PROGRAM] [--version] [--help]"; exit 0 }
 if ($version) { say $PXDE::Service::VERSION; exit 0 }
 my $loop = Linux::Event::Loop->new;
 my $server;
@@ -19,8 +19,11 @@ my $signals = Linux::Event::Kernel::Signal->new(
     loop => $loop, signals => [SIGINT, SIGTERM],
     on_signal => sub ($s, $number, $count) { $loop->stop },
 );
+$terminal //= 'xterm';
+my @terminal = $terminal eq 'xfce4-terminal'
+    ? ($terminal,'--disable-server','--execute') : ($terminal,'-e');
 $server = PXDE::Service::Server->new(loop => $loop, runtime_dir => $dir,
-    icon_options => {theme => $theme // 'hicolor'}, icon_size => $size // 32);
+    icon_options => {theme => $theme // 'hicolor'}, icon_size => $size // 32, terminal => \@terminal);
 say STDERR "PXDE service listening at ", $server->path;
 my $ok = eval { $loop->run; 1 };
 my $error = $@;

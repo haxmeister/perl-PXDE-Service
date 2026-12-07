@@ -74,6 +74,13 @@ sub _failed ($self,$error) {
 }
 
 sub _state ($self) { (revision=>$self->{revision},live=>$self->{live} ? JSON::PP::true : JSON::PP::false) }
+sub visible_entry ($self,$id) {
+    my $catalog=$self->{catalog} or return;
+    # Use current visibility checks before launching, not just the
+    # cached display list. This also checks TryExec again.
+    my $entry=$catalog->entry($id);
+    return $entry && $catalog->visible($entry) ? $entry : undef;
+}
 sub icon_names ($self) {
     my %seen;
     return grep { defined($_) && length($_) && !$seen{$_}++ }
@@ -141,6 +148,10 @@ The result contains applications, total, offset, revision and live.
 Each application has id, name, generic_name, comment, icon, categories,
 groups, keywords and terminal. Groups are the main menu categories.
 Treat returned data as read-only.
+
+=head2 visible_entry($id)
+
+Return a desktop entry if it is currently visible. Used internally to launch it.
 
 =head2 icon_names
 

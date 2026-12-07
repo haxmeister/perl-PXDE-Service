@@ -117,6 +117,9 @@ sub categories ($self,$cb=undef) { $self->request('applications.categories',[],$
 sub icons ($self,$names,$cb=undef) { $self->request('icons.lookup',[$names],$cb) }
 sub icon_info ($self,$cb=undef) { $self->request('icons.info',[],$cb) }
 
+sub launch ($self,$id,$options={},$cb=undef) { $self->request('applications.launch',[$id,$options],$cb) }
+sub running ($self,$cb=undef) { $self->request('applications.running',[],$cb) }
+
 sub _shutdown ($self,$state,$reason,$notify=1) {
     return unless $self->_active;
     $self->{state} = $state;
@@ -248,6 +251,18 @@ up paths again after an event.
 =head2 icon_info($callback = undef)
 
 Get the current theme, size, revision, live flag and cached name count.
+
+=head2 launch($id, $options = {}, $callback = undef)
+
+Start a visible application by desktop ID. Options may contain files,
+urls, or action. The reply value has id, launch_id and pid. A successful
+reply means the direct child started. It does not promise a window.
+
+=head2 running($callback = undef)
+
+Get a list of direct children still tracked by the service.
+Subscribe to C<applications.exited> to receive their exit status.
+Closing the client does not stop a launched app.
 
 =head2 state, pending_count
 

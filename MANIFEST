@@ -21,3 +21,5 @@ lib/PXDE/Service/Catalog.pm
 t/50-catalog.t
 lib/PXDE/Service/Icons.pm
 t/60-icons.t
+lib/PXDE/Service/Launcher.pm
+t/70-launch.t

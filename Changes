@@ -9,3 +9,4 @@ Revision history for PXDE-Service
     - Keep a warm, searchable application catalog with change events.
     - Warm and share icon paths, cache misses and watch icon theme changes.
     - Require PXDE::IconTheme 0.002 for batch lookup.
+    - Launch desktop applications by ID and report direct child exits.

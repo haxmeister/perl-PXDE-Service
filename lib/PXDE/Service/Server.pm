@@ -8,6 +8,7 @@ use PXDE::Service ();
 use PXDE::Service::IPC;
 use PXDE::Service::Catalog;
 use PXDE::Service::Icons;
+use PXDE::Service::Launcher;
 use PXDE::Service::Endpoint qw(socket_path acquire_lock peer_uid);
 use PXDE::Service::Protocol qw(encode_message decode_message valid_request valid_topic event result error_result);
 
@@ -20,6 +21,7 @@ sub new ($class, %args) {
     my $icons_enabled = delete($args{icons}) // $catalog_enabled;
     my $icon_options = delete($args{icon_options}) // {};
     my $icon_size = delete($args{icon_size}) // 32;
+    my $terminal = delete $args{terminal};
     die "Unknown option: $_\n" for keys %args;
     my $lock = acquire_lock($path);
     my $self = bless { path => $path, lock => $lock, clients => {}, topics => { 'service.status' => 1 }, owner => $$ }, $class;
@@ -36,6 +38,13 @@ sub new ($class, %args) {
                     revision=>$change->{revision},live=>$change->{live},
                     reset=>JSON::PP::true}) unless $ok;
                 $weak->{icons}->update_names([$catalog->icon_names]) if $weak->{icons};
+            });
+    }
+    if ($self->{catalog}) {
+        $self->{topics}{'applications.exited'}=1;
+        $self->{launcher}=PXDE::Service::Launcher->new(loop=>$loop,catalog=>$self->{catalog},
+            terminal=>$terminal,on_event=>sub ($launcher,$record) {
+                $weak->publish('applications.exited',$record) if $weak && $weak->{listener};
             });
     }
     if ($icons_enabled) {
@@ -101,6 +110,18 @@ sub _message ($self, $s, $bytes) {
             $reply=$ok ? result($m->{id},$value)
                 : error_result($m->{id},'invalid_args','Invalid application catalog arguments');
         }
+    } elsif ($m->{method} eq 'applications.launch' || $m->{method} eq 'applications.running') {
+        if (!$self->{launcher}) {
+            $reply=error_result($m->{id},'unavailable','Application launcher is disabled');
+        } elsif ($m->{method} eq 'applications.running') {
+            $reply=@{$m->{args}} ? error_result($m->{id},'invalid_args','Unexpected arguments')
+                : result($m->{id},$self->{launcher}->running);
+        } elsif (@{$m->{args}}<1 || @{$m->{args}}>2) {
+            $reply=error_result($m->{id},'invalid_args','Expected desktop ID and optional options');
+        } else {
+            my ($value,$code,$error)=$self->{launcher}->launch(@{$m->{args}});
+            $reply=defined($value) ? result($m->{id},$value) : error_result($m->{id},$code,$error);
+        }
     } elsif ($m->{method} eq 'icons.lookup' || $m->{method} eq 'icons.info') {
         if (!$self->{icons}) {
             $reply=error_result($m->{id},'unavailable','Icon cache is disabled');
@@ -163,6 +184,7 @@ sub publish ($self,$topic,$value) {
 sub close ($self) {
     return unless $$ == $self->{owner};
     if (my $listener = delete $self->{listener}) { $listener->close }
+    if (my $launcher = delete $self->{launcher}) { $launcher->close }
     if (my $icons = delete $self->{icons}) { $icons->close }
     if (my $catalog = delete $self->{catalog}) { $catalog->close }
     my $clients = $self->{clients};
@@ -201,7 +223,8 @@ socket in a private runtime directory. It does not run as root.
 
 The server supports ping, subscriptions and application catalog requests.
 It also provides shared icon lookup. Event topics are C<service.status>,
-C<applications.changed> and C<icons.changed>. Up to 32 clients
+C<applications.changed>, C<icons.changed> and C<applications.exited>.
+The service can also launch visible applications and report direct child exits. Up to 32 clients
 may connect at once. Bad messages and clients with full output queues
 are disconnected. Idle connections are allowed.
 
@@ -216,6 +239,7 @@ C<catalog_options> passes options to PXDE::DesktopEntry::Catalog.
 Icons start by default when the catalog is enabled. Set C<icons> to
 0 or 1 to control them separately. C<icon_options> passes theme and
 path options to PXDE::IconTheme. C<icon_size> defaults to 32.
+C<terminal> is an optional array of arguments used to start terminal apps.
 Startup fails if another service owns
 the endpoint or the directory is unsafe.
 
