@@ -263,3 +263,11 @@ It does not measure the panel or launcher processes themselves.
 ## License
 
 MIT. See LICENSE.
+
+## Start under a session supervisor
+
+Pass `--notify-ready` to write one line, `PXDE-SERVICE-READY 1`, to
+standard output after the Unix listener is ready. The line is flushed
+immediately. It does not mean that the X11 worker has finished starting.
+Use the client ping and desktop.info requests, and desktop.changed events,
+to check those stages. Normal startup does not write this notification.

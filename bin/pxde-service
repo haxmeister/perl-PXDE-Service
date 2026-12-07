@@ -7,12 +7,12 @@ use Linux::Event::Kernel::Signal;
 use PXDE::Service;
 use PXDE::Service::Server;
 
-my ($dir, $help, $version, $theme, $size, $terminal, $x11, $display);
+my ($dir, $help, $version, $theme, $size, $terminal, $x11, $display, $notify_ready);
 $x11 = length($ENV{DISPLAY} // '') ? 1 : 0;
-GetOptions('runtime-dir=s' => \$dir, 'icon-theme=s' => \$theme, 'icon-size=i' => \$size, 'terminal=s' => \$terminal, 'x11!' => \$x11, 'display=s' => \$display, 'help' => \$help, 'version' => \$version)
+GetOptions('runtime-dir=s' => \$dir, 'icon-theme=s' => \$theme, 'icon-size=i' => \$size, 'terminal=s' => \$terminal, 'x11!' => \$x11, 'display=s' => \$display, 'notify-ready' => \$notify_ready, 'help' => \$help, 'version' => \$version)
     or die "Try --help\n";
 die "Unexpected arguments\n" if @ARGV;
-if ($help) { say "Usage: pxde-service [--runtime-dir DIR] [--icon-theme THEME] [--icon-size N] [--terminal PROGRAM] [--x11|--no-x11] [--display DISPLAY] [--version] [--help]"; exit 0 }
+if ($help) { say "Usage: pxde-service [--runtime-dir DIR] [--icon-theme THEME] [--icon-size N] [--terminal PROGRAM] [--x11|--no-x11] [--display DISPLAY] [--notify-ready] [--version] [--help]"; exit 0 }
 if ($version) { say $PXDE::Service::VERSION; exit 0 }
 my $loop = Linux::Event::Loop->new;
 my $server;
@@ -27,6 +27,12 @@ $server = PXDE::Service::Server->new(loop => $loop, runtime_dir => $dir,
     icon_options => {theme => $theme // 'hicolor'}, icon_size => $size // 32, terminal => \@terminal,
     x11 => $x11, display => $display);
 say STDERR "PXDE service listening at ", $server->path;
+if ($notify_ready) {
+    # A machine-readable, one-time notification after listen succeeds.
+    # The supervising process still verifies readiness through IPC.
+    local $| = 1;
+    print STDOUT "PXDE-SERVICE-READY 1\n" or die "Cannot notify supervisor: $!\n";
+}
 my $ok = eval { $loop->run; 1 };
 my $error = $@;
 $server->close;
