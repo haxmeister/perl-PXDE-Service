@@ -85,8 +85,8 @@ automatically retry them; they may have already taken effect.
 Use `$client->subscribe('service.status')` to receive events through
 `on_event`. A subscription starts when the server processes the request.
 The server can publish events using `$server->publish('service.status', $value)`.
-This topic is for testing the subscription system; real desktop events
-will be added in later milestones. Clients cannot publish events.
+This topic is for testing the subscription system. Other topics report
+application, icon and desktop changes. Clients cannot publish events.
 Subscriptions end when the connection closes.
 
 ## Shared applications
@@ -235,8 +235,30 @@ It now also maintains a shared icon cache. It can now launch applications and tr
 one per panel or launcher. That client will still run its X11 worker in a
 separate process, so a blocked X11 request cannot stop the main service loop.
 
-This is an early development checkpoint, not a desktop session manager.
-It is not yet connected to the launcher or panel.
+The launcher and panel both have optional service-backed modes on their
+feature/service-integration branches. This is not yet a desktop session manager.
+
+## Measure service overhead
+
+Run this from the service source tree after make:
+
+```sh
+perl -Mblib tools/benchmark.pl --icon-theme Tango --seconds 10
+```
+
+The tool starts a separate service in a private temporary runtime directory.
+It does not stop or replace your running service. It measures time to the
+first successful ping, time to X11 readiness, and memory and CPU use of the
+service and its worker. Use --no-x11 for a comparison without the worker.
+The tool shuts down its own service when it finishes.
+
+RSS is resident memory. PSS divides shared memory among the processes that
+use it; total PSS is a better estimate of the memory cost than adding RSS.
+CPU percent is measured against one CPU core during the sample, not the
+whole machine. Zero CPU ticks means no measurable CPU use during the sample,
+not proof of absolutely zero work. Desktop activity can affect the result.
+The benchmark uses Linux /proc and is not part of normal service operation.
+It does not measure the panel or launcher processes themselves.
 
 ## License
 

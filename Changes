@@ -11,3 +11,4 @@ Revision history for PXDE-Service
     - Require PXDE::IconTheme 0.002 for batch lookup.
     - Launch desktop applications by ID and report direct child exits.
     - Share X11 snapshots and asynchronous desktop controls through one isolated worker.
+    - Add isolated startup, RSS/PSS and idle CPU benchmark tool.

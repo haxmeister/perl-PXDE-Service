@@ -26,3 +26,5 @@ t/70-launch.t
 lib/PXDE/Service/Desktop.pm
 t/80-desktop.t
 t/PXDETestServer.pm
+tools/benchmark.pl
+t/90-benchmark.t
