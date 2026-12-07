@@ -2,7 +2,7 @@ package PXDE::Service::Protocol;
 use v5.36;
 use JSON::PP ();
 use Exporter 'import';
-our @EXPORT_OK = qw(encode_message decode_message valid_request result error_result MAX_FRAME);
+our @EXPORT_OK = qw(encode_message decode_message valid_request valid_result valid_event valid_topic event result error_result MAX_FRAME);
 use constant MAX_FRAME => 2 * 1024 * 1024;
 my $json = JSON::PP->new->utf8->max_depth(32)->max_size(MAX_FRAME);
 
@@ -33,6 +33,34 @@ sub valid_request ($m) {
         && $m->{method} =~ /\A[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*\z/
         && length($m->{method}) <= 64;
     return ref($m->{args}) eq 'ARRAY' && @{$m->{args}} <= 64;
+}
+
+sub valid_topic ($topic) {
+    return _scalar($topic) && length($topic) <= 64
+        && $topic =~ /\A[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+\z/;
+}
+
+sub valid_result ($m) {
+    return 0 unless ref($m) eq 'HASH' && _scalar($m->{v}) && $m->{v} eq '1'
+        && _scalar($m->{type}) && $m->{type} eq 'result'
+        && _scalar($m->{id}) && $m->{id} =~ /\A[1-9][0-9]{0,9}\z/
+        && $m->{id} <= 0x7fffffff && _scalar($m->{status});
+    return keys(%$m) == 5 && exists($m->{value}) if $m->{status} eq 'ok';
+    return keys(%$m) == 6 && _scalar($m->{code}) && _scalar($m->{error})
+        if $m->{status} eq 'error';
+    return 0;
+}
+
+sub valid_event ($m) {
+    return ref($m) eq 'HASH' && keys(%$m) == 4
+        && _scalar($m->{v}) && $m->{v} eq '1'
+        && _scalar($m->{type}) && $m->{type} eq 'event'
+        && valid_topic($m->{topic}) && exists($m->{value});
+}
+
+sub event ($topic,$value) {
+    die "Invalid event topic\n" unless valid_topic($topic);
+    return {v=>1,type=>'event',topic=>$topic,value=>$value};
 }
 
 sub result ($id, $value) {
@@ -80,8 +108,12 @@ An error reply:
 A bad frame, invalid JSON or invalid request closes the connection.
 A valid request for an unknown method receives an error reply.
 
-Future notifications will use type C<event> and no request ID.
-Subscriptions and a public async client are not part of this checkpoint.
+Notifications use type C<event> and have no request ID:
+
+ {"v":1,"type":"event","topic":"service.status","value":{"ready":true}}
+
+Use subscribe or unsubscribe with a single topic argument. The service
+accepts only known topics. See L<PXDE::Service::Client>.
 
 =head1 FUNCTIONS
 
@@ -93,6 +125,15 @@ These functions do not add or remove the four-byte frame prefix.
 =head2 valid_request($object)
 
 Return true for a valid version 1 request.
+
+=head2 valid_result($object), valid_event($object), valid_topic($topic)
+
+Return true for a valid reply, event, or dot-separated topic name.
+Unknown results are local to the client and never sent on the wire.
+
+=head2 event($topic, $value)
+
+Build an event object.
 
 =head2 result($id, $value), error_result($id, $code, $message)
 

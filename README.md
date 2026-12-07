@@ -52,8 +52,41 @@ The reply has the same ID:
 {"v":1,"type":"result","id":1,"status":"ok","value":{"pong":true,"version":"0.001"}}
 ```
 
-Unknown methods and bad arguments return an error reply. The next checkpoint
-will add the public asynchronous client, request timers and event subscriptions.
+Unknown methods and bad arguments return an error reply. The client supports request timers and event subscriptions.
+
+## Connect from an application
+
+```perl
+use v5.36;
+use Linux::Event::Loop;
+use PXDE::Service::Client;
+
+my $loop = Linux::Event::Loop->new;
+my $client = PXDE::Service::Client->new(
+    loop => $loop,
+    on_ready => sub ($c) {
+        $c->ping(sub ($c, $reply) {
+            say $reply->{status};
+            $c->close;
+        });
+    },
+    on_close => sub ($c) { $loop->stop },
+);
+$loop->run if $client->state eq 'connecting' || $client->state eq 'ready';
+```
+
+Run the service first. The client connects and sends requests without
+waiting for the replies. You can send up to 64 requests at once.
+The default timeout is 10 seconds per request. A lost connection or
+timeout reports unknown results for all unanswered requests. Do not
+automatically retry them; they may have already taken effect.
+
+Use `$client->subscribe('service.status')` to receive events through
+`on_event`. A subscription starts when the server processes the request.
+The server can publish events using `$server->publish('service.status', $value)`.
+This topic is for testing the subscription system; real desktop events
+will be added in later milestones. Clients cannot publish events.
+Subscriptions end when the connection closes.
 
 ## What comes next
 

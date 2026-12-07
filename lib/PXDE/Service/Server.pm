@@ -7,7 +7,7 @@ use JSON::PP ();
 use PXDE::Service ();
 use PXDE::Service::IPC;
 use PXDE::Service::Endpoint qw(socket_path acquire_lock peer_uid);
-use PXDE::Service::Protocol qw(decode_message valid_request result error_result);
+use PXDE::Service::Protocol qw(encode_message decode_message valid_request valid_topic event result error_result);
 
 sub new ($class, %args) {
     die "Linux is required\n" unless $^O eq 'linux';
@@ -15,7 +15,7 @@ sub new ($class, %args) {
     my $path = socket_path(delete $args{runtime_dir});
     die "Unknown option: $_\n" for keys %args;
     my $lock = acquire_lock($path);
-    my $self = bless { path => $path, lock => $lock, clients => {}, owner => $$ }, $class;
+    my $self = bless { path => $path, lock => $lock, clients => {}, topics => { 'service.status' => 1 }, owner => $ }, $class;
     my $weak = $self;
     weaken($weak);
     $self->{listener} = Linux::Event::IO::Sock::Listener->new(
@@ -26,7 +26,7 @@ sub new ($class, %args) {
                 $s->close;
                 return;
             }
-            $weak->{clients}{refaddr($s)} = $s;
+            $weak->{clients}{refaddr($s)} = { stream=>$s, subscriptions=>{} };
         },
         on_error => sub ($listener, $error) { warn "Service listener: $error\n" },
         stream => {
@@ -55,6 +55,19 @@ sub _message ($self, $s, $bytes) {
         $reply = @{$m->{args}}
             ? error_result($m->{id}, 'invalid_args', 'ping takes no arguments')
             : result($m->{id}, { pong => JSON::PP::true, version => $PXDE::Service::VERSION });
+    } elsif ($m->{method} eq 'subscribe' || $m->{method} eq 'unsubscribe') {
+        my ($topic) = @{$m->{args}};
+        if (@{$m->{args}} != 1 || !valid_topic($topic)) {
+            $reply = error_result($m->{id}, 'invalid_args', 'One valid topic is required');
+        } elsif (!$self->{topics}{$topic}) {
+            $reply = error_result($m->{id}, 'unknown_topic', 'Unknown topic');
+        } else {
+            my $subs = $self->{clients}{refaddr($s)}{subscriptions};
+            if ($m->{method} eq 'subscribe') { $subs->{$topic} = 1 }
+            else { delete $subs->{$topic} }
+            $reply = result($m->{id}, {topic=>$topic,
+                subscribed=>$subs->{$topic} ? JSON::PP::true : JSON::PP::false});
+        }
     } else {
         $reply = error_result($m->{id}, 'unknown_method', 'Unknown method');
     }
@@ -64,12 +77,28 @@ sub _message ($self, $s, $bytes) {
     $s->close unless $ok;
 }
 
+sub publish ($self,$topic,$value) {
+    die "Server cannot cross fork\n" unless $ == $self->{owner};
+    die "Service is closed\n" unless $self->{listener};
+    die "Unknown topic\n" unless valid_topic($topic) && $self->{topics}{$topic};
+    my $bytes = encode_message(event($topic,$value));
+    my $sent = 0;
+    for my $client (values %{$self->{clients}}) {
+        next unless $client->{subscriptions}{$topic};
+        my $s = $client->{stream};
+        my $ok = eval { $s->send($bytes) };
+        if ($ok) { ++$sent }
+        else { $s->close }
+    }
+    return $sent;
+}
+
 sub close ($self) {
     return unless $$ == $self->{owner};
     if (my $listener = delete $self->{listener}) { $listener->close }
     my $clients = $self->{clients};
     $self->{clients} = {};
-    $_->close for values %$clients;
+    $_->{stream}->close for values %$clients;
     delete $self->{lock};
     return;
 }
@@ -101,7 +130,8 @@ PXDE::Service::Server - Headless local desktop service
 The server accepts local clients from the same user. It uses a Unix
 socket in a private runtime directory. It does not run as root.
 
-The first checkpoint supports the C<ping> request only. Up to 32 clients
+The server supports C<ping>, C<subscribe> and C<unsubscribe> requests.
+The only initial event topic is C<service.status>. Up to 32 clients
 may connect at once. Bad messages and clients with full output queues
 are disconnected. Idle connections are allowed.
 
@@ -120,6 +150,13 @@ Return the Unix socket path.
 =head2 client_count
 
 Return the number of accepted clients.
+
+=head2 publish($topic, $value)
+
+Send an event to all clients subscribed to the topic. Returns the number
+of clients that accepted the event without backpressure. Unknown topics
+and oversized messages raise an exception. Clients cannot publish events.
+This is an API for code running inside the service.
 
 =head2 close
 
