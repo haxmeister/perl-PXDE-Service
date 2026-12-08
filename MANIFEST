@@ -28,3 +28,4 @@ t/80-desktop.t
 t/PXDETestServer.pm
 tools/benchmark.pl
 t/90-benchmark.t
+t/95-client-disconnect.t
