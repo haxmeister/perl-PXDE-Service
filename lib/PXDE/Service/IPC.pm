@@ -1,6 +1,6 @@
 package PXDE::Service::IPC;
 use v5.36;
-use Linux::Event 0.120;
+use Linux::Event 0.122;
 use parent 'Linux::Event::IO::Sock::Stream';
 use Linux::Event::Framer 'U32BE', max_frame => 2 * 1024 * 1024;
 use PXDE::Service::Protocol qw(encode_message decode_message MAX_FRAME);

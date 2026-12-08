@@ -6,7 +6,7 @@ socket. No X11 server or graphical library is needed for headless use.
 
 ## Build and test
 
-You need Linux, Perl 5.36 or newer, Linux::Event 0.120 or newer, PXDE::DesktopEntry 0.001 or newer, and PXDE::IconTheme 0.002 or newer.
+You need Linux, Perl 5.36 or newer, Linux::Event 0.122 or newer, PXDE::DesktopEntry 0.001 or newer, and PXDE::IconTheme 0.002 or newer.
 If the PXDE dependencies are not yet on CPAN, install their required versions from GitHub first.
 
 ```sh
@@ -50,7 +50,7 @@ The first request is:
 The reply has the same ID:
 
 ```json
-{"v":1,"type":"result","id":1,"status":"ok","value":{"pong":true,"version":"0.001"}}
+{"v":1,"type":"result","id":1,"status":"ok","value":{"pong":true,"version":"0.002"}}
 ```
 
 Unknown methods and bad arguments return an error reply. The client supports request timers and event subscriptions.
@@ -87,7 +87,9 @@ Use `$client->subscribe('service.status')` to receive events through
 The server can publish events using `$server->publish('service.status', $value)`.
 This topic is for testing the subscription system. Other topics report
 application, icon and desktop changes. Clients cannot publish events.
-Subscriptions end when the connection closes.
+Subscriptions end when the connection closes. Closing a client does not
+stop the service. If the client stops reading while a reply is being sent,
+the service closes that connection and continues serving other clients.
 
 ## Shared applications
 

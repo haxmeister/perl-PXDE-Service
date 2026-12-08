@@ -1,6 +1,6 @@
 package PXDE::Service::Server;
 use v5.36;
-use Linux::Event 0.120;
+use Linux::Event 0.122;
 use Linux::Event::IO::Sock::Listener;
 use Scalar::Util qw(weaken refaddr);
 use JSON::PP ();

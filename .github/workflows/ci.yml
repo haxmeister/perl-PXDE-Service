@@ -15,10 +15,10 @@ jobs:
         with:
           perl-version: ${{ matrix.perl }}
       - run: sudo apt-get update && sudo apt-get install -y libssl-dev libxcb1 xvfb xauth
-      - name: Install Linux::Event 0.121
+      - name: Install Linux::Event 0.122
         run: |
-          cpanm --notest 'Linux::Event@0.121' || {
-            git clone --branch v.121 --depth 1 https://github.com/haxmeister/perl-linux-event.git /tmp/linux-event
+          cpanm --notest 'Linux::Event@0.122' || {
+            git clone --branch v.122 --depth 1 https://github.com/haxmeister/perl-linux-event.git /tmp/linux-event
             (cd /tmp/linux-event && perl Makefile.PL && make && make install)
           }
       - name: Install PXDE::DesktopEntry

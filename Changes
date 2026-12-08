@@ -1,5 +1,10 @@
 Revision history for PXDE-Service
 
+0.002  2026-12-07
+    - Require Linux::Event 0.122 for safe socket writes on client disconnect.
+    - Test the real service executable against a broken IPC reply and
+      verify that new clients can connect and intentional shutdown works.
+
 0.001  2026-12-06
     - Add the first headless IPC checkpoint.
     - Use a private Unix socket, peer checks and a single-instance lock.

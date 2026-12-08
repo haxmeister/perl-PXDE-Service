@@ -1,6 +1,6 @@
 package PXDE::Service::Client;
 use v5.36;
-use Linux::Event 0.120;
+use Linux::Event 0.122;
 use Linux::Event::Kernel::Timer;
 use Scalar::Util qw(weaken looks_like_number);
 use POSIX qw(isfinite);
